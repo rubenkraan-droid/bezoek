@@ -36,6 +36,7 @@ h1{font-size:26px;margin:4px 0 2px}
 .slot[disabled]{cursor:default}
 .plek{font-size:15px;margin:-4px 4px 6px;color:var(--tekst)}
 .plek a{color:var(--knop)}
+.plek .kamer{margin-top:4px;font-weight:600}
 .goed .plek,.venster>.plek,.item .plek{margin:8px 0 0}
 .groep{font-size:13px;color:var(--zacht);margin:12px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 button.groot{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:var(--knop);color:#fff;font-family:inherit;font-weight:700;font-size:18px;line-height:1.2;cursor:pointer}
@@ -114,8 +115,11 @@ function dagTxt(iso, kort){
 }
 function plek(s){
   if(!s || !s.locatie) return '';
-  const q = encodeURIComponent((s.locatie+' '+(s.adres||'')).trim());
-  return '<div class="plek">📍 <b>'+esc(s.locatie)+'</b>'+(s.adres?' · <a href="https://maps.google.com/?q='+q+'" target="_blank" rel="noopener">'+esc(s.adres)+'</a>':'')+'</div>';
+  // locatie kan een tweede deel hebben na " — " (bijv. kamer en looproute)
+  const [naam, ...rest] = s.locatie.split(' — ');
+  const q = encodeURIComponent((naam+' '+(s.adres||'')).trim());
+  return '<div class="plek">📍 <b>'+esc(naam)+'</b>'+(s.adres?' · <a href="https://maps.google.com/?q='+q+'" target="_blank" rel="noopener">'+esc(s.adres)+'</a>':'')
+    + (rest.length?'<div class="kamer">🚪 '+esc(rest.join(' — '))+'</div>':'')+'</div>';
 }
 const bezet = s => s.boekingen.reduce((a,b)=>a+b.personen,0);
 function soort(s){ if(s.geblokkeerd) return 'blok'; const b=bezet(s); return b===0?'vrij':b>=s.cap?'vol':'half'; }
