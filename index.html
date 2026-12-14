@@ -31,7 +31,9 @@ h1{font-size:26px;margin:4px 0 2px}
 .slot .status{font-size:14px;font-weight:700;color:var(--r);white-space:nowrap}
 .vrij{--c:var(--groen);--r:var(--groen-r)}
 .half{--c:var(--oranje);--r:var(--oranje-r)}
-.vol{--c:var(--rood);--r:var(--rood-r)}
+.vol,.rust{--c:var(--rood);--r:var(--rood-r)}
+.slot.rust .wie{font-size:14px;color:var(--rood-r)}
+.slot.rust[disabled]{opacity:1}
 .blok{--c:var(--grijs);--r:#9e9b94;background:repeating-linear-gradient(135deg,#eceae6 0 10px,#e3e1dc 10px 20px)}
 .slot[disabled]{cursor:default}
 .plek{font-size:15px;margin:-4px 4px 6px;color:var(--tekst)}
@@ -83,6 +85,7 @@ input:focus{outline:none;border-color:var(--knop)}
   <div class="legenda">
     <span style="--c:var(--groen);--r:var(--groen-r)">Vrij</span>
     <span style="--c:var(--oranje);--r:var(--oranje-r)">Er komt al iemand</span>
+    <span style="--c:var(--rood);--r:var(--rood-r)">Rust</span>
     <span style="--c:var(--grijs);--r:#9e9b94">Geen bezoek</span>
   </div>
   <div id="balk"></div>
@@ -125,7 +128,7 @@ function plek(s){
     + (rest.length?'<div class="kamer">🚪 '+esc(rest.join(' — '))+'</div>':'')+'</div>';
 }
 const bezet = s => s.boekingen.reduce((a,b)=>a+b.personen,0);
-function soort(s){ if(s.geblokkeerd) return 'blok'; const b=bezet(s); return b===0?'vrij':b>=s.cap?'vol':'half'; }
+function soort(s){ if(s.geblokkeerd) return 'blok'; if(s.status==='rust'||s.status==='kan_niet') return 'rust'; const b=bezet(s); return b===0?'vrij':b>=s.cap?'vol':'half'; }
 const aantal = n => n===1 ? '1 persoon' : n+' personen';
 function tel8(v){ let d=String(v||'').replace(/\D/g,''); if(d.length===10 && d.startsWith('06')) d=d.slice(2); return d; }
 
@@ -147,9 +150,9 @@ function teken(){
     h += '<div class="dag"><h2>'+dagTxt(datum)+'</h2>' + plek(lijst[0]);
     lijst.forEach(s => {
       const k = soort(s), b = bezet(s);
-      const wie = s.geblokkeerd ? (TOKEN && s.reden ? esc(s.reden) : 'Geen bezoek mogelijk')
+      const wie = k==='rust' ? (s.status==='rust' ? 'Maximaal een half uur bezoek, daarna een half uur rust' : 'Om '+hm(s.tijd+30)+' komt al iemand') : s.geblokkeerd ? (TOKEN && s.reden ? esc(s.reden) : 'Geen bezoek mogelijk')
         : TOKEN ? s.boekingen.map(x => '<b>'+esc(x.voornaam)+'</b>'+(x.personen>1?' ('+x.personen+')':'')).join(', ') : '';
-      const st = {vrij:'Vrij', half:aantal(b)+(b>1?' komen':' komt'), vol:'Vol', blok:''}[k];
+      const st = {vrij:'Vrij', half:aantal(b)+(b>1?' komen':' komt'), vol:'Vol', blok:'', rust:'Rust'}[k];
       const kan = TOKEN || (k==='vrij'||k==='half');
       h += '<button class="slot '+k+'" '+(kan?'':'disabled')+' onclick="tik(\''+datum+'\','+s.tijd+')">'
         + '<span class="tijd">'+hm(s.tijd)+'</span><span class="wie">'+wie+'</span><span class="status">'+st+'</span></button>';
