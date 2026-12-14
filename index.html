@@ -38,6 +38,7 @@ h1{font-size:26px;margin:4px 0 2px}
 .plek a{color:var(--knop)}
 .plek .kamer{margin-top:4px;font-weight:600}
 .goed .plek,.venster>.plek,.item .plek{margin:8px 0 0}
+.max{color:var(--rood-r);font-weight:700;font-size:19px;margin:0 0 6px}
 .groep{font-size:13px;color:var(--zacht);margin:12px 4px 0;text-transform:uppercase;letter-spacing:.04em}
 button.groot{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:var(--knop);color:#fff;font-family:inherit;font-weight:700;font-size:18px;line-height:1.2;cursor:pointer}
 button.licht{background:#fff;color:var(--knop);border:2px solid var(--knop)}
@@ -77,6 +78,7 @@ input:focus{outline:none;border-color:var(--knop)}
 <body>
 <div class="wrap">
   <h1>Bezoek plannen</h1>
+  <p class="max">Een bezoek duurt maximaal een half uur.</p>
   <p class="sub">Tik op een vrij tijdstip om je bezoek in te plannen.</p>
   <div class="legenda">
     <span style="--c:var(--groen);--r:var(--groen-r)">Vrij</span>
@@ -104,8 +106,9 @@ async function rpc(naam, args){
 }
 const opslag = { get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
 const esc = s => String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uurTxt = u => String(u).padStart(2,'0') + ':00';
-const tijdTxt = u => uurTxt(u) + ' – ' + uurTxt(u+1);
+const hm = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+const tijdTxt = m => hm(m) + ' – ' + hm(m+30);
+const tijdVan = b => b.tijd ?? b.uur*60;
 function dagTxt(iso, kort){
   const d = new Date(iso+'T12:00:00'), v = new Date(); v.setHours(12,0,0,0);
   const diff = Math.round((d - v)/864e5);
@@ -127,13 +130,13 @@ const aantal = n => n===1 ? '1 persoon' : n+' personen';
 function tel8(v){ let d=String(v||'').replace(/\D/g,''); if(d.length===10 && d.startsWith('06')) d=d.slice(2); return d; }
 
 async function laad(){
-  try{ slots = await rpc('bezoek_overzicht', {p_token:TOKEN}); teken(); }
+  try{ slots = await rpc('bezoek_half_overzicht', {p_token:TOKEN}); teken(); }
   catch(e){ document.getElementById('kalender').innerHTML = '<div class="laden">Kon de kalender niet laden. Controleer je internet en ververs de pagina.</div>'; }
 }
 
 function teken(){
   const balk = document.getElementById('balk');
-  if(verplaats) balk.innerHTML = '<div class="balk">Kies een nieuw tijdstip voor je bezoek van '+esc(dagTxt(verplaats.datum,true))+' om '+uurTxt(verplaats.uur)+'.<button class="groot licht" onclick="verplaats=null;teken()">Annuleren</button></div>';
+  if(verplaats) balk.innerHTML = '<div class="balk">Kies een nieuw tijdstip voor je bezoek van '+esc(dagTxt(verplaats.datum,true))+' om '+hm(tijdVan(verplaats))+'.<button class="groot licht" onclick="verplaats=null;teken()">Annuleren</button></div>';
   else if(TOKEN) balk.innerHTML = '<div class="balk beheer">Beheer: tik op een tijdstip om te zien wie er komt, te bellen of het tijdstip te blokkeren.</div>';
   else balk.innerHTML = '';
   document.getElementById('vast').style.display = (TOKEN||verplaats) ? 'none' : '';
@@ -148,8 +151,8 @@ function teken(){
         : TOKEN ? s.boekingen.map(x => '<b>'+esc(x.voornaam)+'</b>'+(x.personen>1?' ('+x.personen+')':'')).join(', ') : '';
       const st = {vrij:'Vrij', half:aantal(b)+(b>1?' komen':' komt'), vol:'Vol', blok:''}[k];
       const kan = TOKEN || (k==='vrij'||k==='half');
-      h += '<button class="slot '+k+'" '+(kan?'':'disabled')+' onclick="tik(\''+datum+'\','+s.uur+')">'
-        + '<span class="tijd">'+uurTxt(s.uur)+'</span><span class="wie">'+wie+'</span><span class="status">'+st+'</span></button>';
+      h += '<button class="slot '+k+'" '+(kan?'':'disabled')+' onclick="tik(\''+datum+'\','+s.tijd+')">'
+        + '<span class="tijd">'+hm(s.tijd)+'</span><span class="wie">'+wie+'</span><span class="status">'+st+'</span></button>';
     });
     h += '</div>';
   }
@@ -159,7 +162,7 @@ function teken(){
 const V = () => document.getElementById('venster');
 function open(html){ V().innerHTML = html; document.getElementById('achter').classList.add('open'); }
 function sluit(){ document.getElementById('achter').classList.remove('open'); }
-const zoek = (d,u) => slots.find(s => s.datum===d && s.uur===u);
+const zoek = (d,t) => slots.find(s => s.datum===d && s.tijd===t);
 
 function tik(d,u){
   const s = zoek(d,u); if(!s) return;
@@ -177,13 +180,13 @@ function persKeuze(s, extra){
 function zetPers(n,el){ keuzePers=n; el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('aan',b===el)); }
 
 function boekVenster(s){
-  open('<h3>Bezoek inplannen</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+', '+tijdTxt(s.uur)+'</p>'+plek(s)
+  open('<h3>Bezoek inplannen</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+', '+tijdTxt(s.tijd)+'</p><p class="max">Maximaal een half uur.</p>'+plek(s)
     + (TOKEN && s.boekingen.length?'<p class="hint">Er komt al: '+s.boekingen.map(x=>esc(x.voornaam)).join(', ')+'</p>':'')
     + '<label for="naam">Je voornaam</label><input id="naam" type="text" autocomplete="given-name" maxlength="30" value="'+esc(opslag.get('naam'))+'">'
     + persKeuze(s)
     + '<label for="tel">Je mobiele nummer</label><div class="tel"><span>06</span><input id="tel" type="tel" inputmode="numeric" autocomplete="tel" maxlength="12" placeholder="12345678" value="'+esc(opslag.get('tel'))+'"></div>'
     + '<p class="hint">Hiermee kun je je bezoek later wijzigen. Alleen de familie ziet je nummer.</p>'
-    + '<p class="fout" id="fout"></p><div class="rij"><button class="groot" id="ok" onclick="boek(\''+s.datum+'\','+s.uur+')">Inplannen</button>'
+    + '<p class="fout" id="fout"></p><div class="rij"><button class="groot" id="ok" onclick="boek(\''+s.datum+'\','+s.tijd+')">Inplannen</button>'
     + '<button class="groot licht" onclick="sluit()">Terug</button></div>');
 }
 
@@ -193,10 +196,10 @@ async function boek(d,u){
   if(t.length!==8) return f.textContent='Vul de 8 cijfers na 06 in.';
   const ok = document.getElementById('ok'); ok.disabled = true; f.textContent='';
   try{
-    const r = await rpc('bezoek_boek', {p_datum:d, p_uur:u, p_voornaam:naam, p_personen:keuzePers, p_tel:t});
+    const r = await rpc('bezoek_half_boek', {p_datum:d, p_tijd:u, p_voornaam:naam, p_personen:keuzePers, p_tel:t});
     if(!r.ok){ f.textContent = r.fout; ok.disabled=false; laad(); return; }
     opslag.set('naam', naam); opslag.set('tel', t);
-    open('<div class="goed"><div class="vink">✓</div><h3>Ingepland!</h3><p class="wanneer">'+esc(naam)+', je komt '+esc(dagTxt(d,true))+' om '+uurTxt(u)+(keuzePers>1?' met '+keuzePers+' personen':'')+'.</p>'+plek(zoek(d,u))+'</div><button class="groot" onclick="sluit()">Klaar</button>');
+    open('<div class="goed"><div class="vink">✓</div><h3>Ingepland!</h3><p class="wanneer">'+esc(naam)+', je komt '+esc(dagTxt(d,true))+' om '+hm(u)+(keuzePers>1?' met '+keuzePers+' personen':'')+'.</p>'+plek(zoek(d,u))+'</div><button class="groot" onclick="sluit()">Klaar</button>');
     laad();
   }catch(e){ f.textContent = e.message; ok.disabled=false; }
 }
@@ -216,14 +219,14 @@ async function zoekMijn(){
     if(!lijst.length){ f.textContent='Geen geplande bezoeken gevonden voor dit nummer.'; return; }
     window._mijn = lijst; window._tel = t;
     open('<h3>Mijn bezoek</h3>' + lijst.map((b,i) =>
-      '<div class="item"><div class="kop">'+esc(dagTxt(b.datum,true))+'</div><div>'+tijdTxt(b.uur)+' · '+esc(b.voornaam)+(b.personen>1?' ('+b.personen+' personen)':'')+'</div>'+plek(b)
+      '<div class="item"><div class="kop">'+esc(dagTxt(b.datum,true))+'</div><div>'+tijdTxt(tijdVan(b))+' · '+esc(b.voornaam)+(b.personen>1?' ('+b.personen+' personen)':'')+'</div>'+plek(b)
       + '<div class="knoppen"><button onclick="startVerplaats('+i+')">Verplaatsen</button><button class="rood" onclick="afzeggen('+i+',this)">Afzeggen</button></div></div>').join('')
       + '<div class="rij"><button class="groot licht" onclick="sluit()">Sluiten</button></div>');
   }catch(e){ f.textContent = e.message; }
 }
 async function afzeggen(i, el){
   const b = window._mijn[i];
-  if(!confirm('Bezoek van '+dagTxt(b.datum,true)+' om '+uurTxt(b.uur)+' afzeggen?')) return;
+  if(!confirm('Bezoek van '+dagTxt(b.datum,true)+' om '+hm(tijdVan(b))+' afzeggen?')) return;
   el.disabled = true;
   try{ await rpc('bezoek_afzeggen', {p_id:b.id, p_tel:window._tel}); await laad(); zoekMijnOpnieuw(); }
   catch(e){ alert(e.message); el.disabled=false; }
@@ -231,18 +234,18 @@ async function afzeggen(i, el){
 function zoekMijnOpnieuw(){ openMijn(); zoekMijn(); }
 function startVerplaats(i){ verplaats = window._mijn[i]; sluit(); teken(); window.scrollTo({top:0,behavior:'smooth'}); }
 function kiesVerplaats(s){
-  const eigen = s.datum===verplaats.datum && s.uur===verplaats.uur ? verplaats.personen : 0;
+  const eigen = s.datum===verplaats.datum && s.tijd===tijdVan(verplaats) ? verplaats.personen : 0;
   if(s.geblokkeerd || s.cap - bezet(s) + eigen < 1) return;
-  open('<h3>Verplaatsen naar</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+', '+tijdTxt(s.uur)+'</p>'
-    + persKeuze(s, eigen) + '<p class="fout" id="fout"></p><div class="rij"><button class="groot" id="ok" onclick="verplaatsNu(\''+s.datum+'\','+s.uur+')">Verplaatsen</button><button class="groot licht" onclick="sluit()">Terug</button></div>');
+  open('<h3>Verplaatsen naar</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+', '+tijdTxt(s.tijd)+'</p>'
+    + persKeuze(s, eigen) + '<p class="fout" id="fout"></p><div class="rij"><button class="groot" id="ok" onclick="verplaatsNu(\''+s.datum+'\','+s.tijd+')">Verplaatsen</button><button class="groot licht" onclick="sluit()">Terug</button></div>');
   const knop = V().querySelectorAll('.keuze button')[verplaats.personen-1]; if(knop) zetPers(verplaats.personen, knop);
 }
 async function verplaatsNu(d,u){
   const f = document.getElementById('fout'), ok = document.getElementById('ok'); ok.disabled = true;
   try{
-    await rpc('bezoek_verplaats', {p_id:verplaats.id, p_tel:window._tel, p_datum:d, p_uur:u, p_personen:keuzePers});
+    await rpc('bezoek_half_verplaats', {p_id:verplaats.id, p_tel:window._tel, p_datum:d, p_tijd:u, p_personen:keuzePers});
     verplaats = null;
-    open('<div class="goed"><div class="vink">✓</div><h3>Verplaatst!</h3><p class="wanneer">Je komt nu '+esc(dagTxt(d,true))+' om '+uurTxt(u)+'.</p>'+plek(zoek(d,u))+'</div><button class="groot" onclick="sluit()">Klaar</button>');
+    open('<div class="goed"><div class="vink">✓</div><h3>Verplaatst!</h3><p class="wanneer">Je komt nu '+esc(dagTxt(d,true))+' om '+hm(u)+'.</p>'+plek(zoek(d,u))+'</div><button class="groot" onclick="sluit()">Klaar</button>');
     laad();
   }catch(e){ f.textContent = e.message; ok.disabled=false; laad(); }
 }
@@ -251,7 +254,7 @@ async function verplaatsNu(d,u){
 function beheerVenster(s){
   window._s = s;
   const vrij = !s.geblokkeerd && bezet(s) < s.cap;
-  open('<h3>'+tijdTxt(s.uur)+'</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+'</p>'
+  open('<h3>'+tijdTxt(s.tijd)+'</h3><p class="wanneer">'+esc(dagTxt(s.datum,true))+'</p>'
     + (s.boekingen.length ? s.boekingen.map((b,i) =>
         '<div class="item"><div class="kop">'+esc(b.voornaam)+(b.personen>1?' ('+b.personen+' personen)':'')+'</div><div>'+esc(b.telefoon)+'</div>'
         + '<div class="knoppen"><a class="bel" href="tel:'+esc(b.telefoon)+'">📞 Bellen</a><button class="rood" onclick="beheerAfzeggen('+i+',this)">Afzeggen</button></div></div>').join('')
@@ -266,19 +269,19 @@ function beheerVenster(s){
 }
 async function blokkeer(){
   const s = window._s;
-  try{ const r = await rpc('bezoek_blokkeer', {p_token:TOKEN, p_datum:s.datum, p_uur:s.uur, p_reden:document.getElementById('reden').value}); if(!r.ok) throw new Error(r.fout); sluit(); laad(); }
+  try{ const r = await rpc('bezoek_half_blokkeer', {p_token:TOKEN, p_datum:s.datum, p_tijd:s.tijd, p_reden:document.getElementById('reden').value}); if(!r.ok) throw new Error(r.fout); sluit(); laad(); }
   catch(e){ document.getElementById('fout').textContent = e.message; }
 }
 async function vrijgeven(){
   const s = window._s;
-  try{ const r = await rpc('bezoek_vrijgeven', {p_token:TOKEN, p_datum:s.datum, p_uur:s.uur}); if(!r.ok) throw new Error(r.fout); sluit(); laad(); }
+  try{ const r = await rpc('bezoek_half_vrijgeven', {p_token:TOKEN, p_datum:s.datum, p_tijd:s.tijd}); if(!r.ok) throw new Error(r.fout); sluit(); laad(); }
   catch(e){ document.getElementById('fout').textContent = e.message; }
 }
 async function beheerAfzeggen(i, el){
   const b = window._s.boekingen[i];
   if(!confirm('Bezoek van '+b.voornaam+' afzeggen? Laat het diegene even weten.')) return;
   el.disabled = true;
-  try{ await rpc('bezoek_beheer_afzeggen', {p_token:TOKEN, p_id:b.id}); await laad(); const s = zoek(window._s.datum, window._s.uur); s ? beheerVenster(s) : sluit(); }
+  try{ await rpc('bezoek_beheer_afzeggen', {p_token:TOKEN, p_id:b.id}); await laad(); const s = zoek(window._s.datum, window._s.tijd); s ? beheerVenster(s) : sluit(); }
   catch(e){ alert(e.message); el.disabled=false; }
 }
 
